@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#141920">
+  <meta name="description" content="A simulated rescue coordination drill with human-approved dispatch.">
+  <title>Who Waits? | Rescue Command</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='command.css') }}">
+  <script src="{{ url_for('static', filename='vendor/leaflet.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='map.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="{{ url_for('briefing') }}" aria-label="Who Waits? Field briefing">
+        <span class="brand-mark" aria-hidden="true">≈</span>
+        <span class="brand-text">Who Waits?</span>
+      </a>
+      <div class="topbar-actions">
+        <a class="field-back" href="{{ url_for('briefing') }}">Field briefing</a>
+        <span class="sim-label"><span></span> SIMULATED DATA ONLY</span>
+        <button class="button quiet guide-toggle" type="button" id="guide-button" data-action="open-guide">Guide me</button>
+        <button class="button quiet" type="button" id="reset-button">Reset judge drill</button>
+        <button class="button primary" type="button" id="new-report"><span aria-hidden="true">＋</span> New report</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="intro">
+      <div>
+        <p class="label challenge">Flood response exercise <span></span> CV-P03-018</p>
+        <h1>Coordinate the rescue</h1>
+        <p class="intro-copy" id="situation-line">Review who needs help and what each team can reach.</p>
+      </div>
+      <div class="intro-actions">
+        <span class="mode-label" id="engine-mode"><span></span> Offline rules ready</span>
+        <button type="button" class="button chaos" data-action="preset" data-preset="all">
+          <span class="chaos-icon" aria-hidden="true">ϟ</span> Simulate incoming reports
+        </button>
+      </div>
+    </section>
+
+    <div id="next-step" class="judge-guide" aria-label="Judge’s next step"></div>
+
+    <section class="workspace" aria-label="Command center">
+      <section class="panel map-panel" aria-labelledby="map-heading">
+        <div class="panel-head">
+          <div><h2 id="map-heading">Banyan district</h2><p id="map-caption">Recommended routes shown</p></div>
+          <div class="map-tools">
+            <div class="view-switch" role="group" aria-label="District view">
+              <button class="button mini" type="button" id="view-model" aria-pressed="true">3D model</button>
+              <button class="button mini" type="button" id="view-flat" aria-pressed="false">Flat map</button>
+            </div>
+          </div>
+        </div>
+        <div class="map-wrap">
+          <div id="district-model" role="group" aria-label="Interactive 3D model of the fictional flood district">
+            <p class="model-loading" id="model-loading" role="status">Loading the district model…</p>
+          </div>
+          <div id="map" aria-label="Interactive exercise map" hidden></div>
+          <div class="view-tools" aria-label="View controls">
+            <button class="button mini" type="button" id="rotate-left" aria-label="Rotate model left" title="Rotate left">↶</button>
+            <button class="button mini" type="button" id="rotate-right" aria-label="Rotate model right" title="Rotate right">↷</button>
+            <button class="button mini" type="button" id="map-fit">Reset view</button>
+            <button class="button mini" type="button" id="hotspots" aria-pressed="false">Hotspots</button>
+            <button class="button mini" type="button" id="osm" aria-pressed="false" title="OpenStreetMap tiles require a connection" hidden>OSM</button>
+          </div>
+          <div id="map-pick-notice" class="map-pick" hidden>
+            Choose a point in the district to set report coordinates.
+            <button class="button mini" id="cancel-map-pick" type="button">Cancel</button>
+          </div>
+        </div>
+        <p class="map-hint" id="view-hint">Drag to rotate · Select a label to read the evidence</p>
+        <div class="map-legend" aria-label="Map legend">
+          <span><i class="legend-dot risk"></i> Critical</span><span><i class="legend-dot unit"></i> Rescue team</span>
+          <span><i class="legend-dot crossing"></i> Crossing</span><span><i class="legend-route"></i> Planned route</span>
+        </div>
+        <div class="bridge-bar" id="bridge"></div>
+      </section>
+
+      <section class="panel dispatch-panel" aria-labelledby="dispatch-heading">
+        <div class="panel-head"><div><h2 id="dispatch-heading">Dispatch desk</h2><p>Compare who gets a team and who waits.</p></div></div>
+        <div id="dispatch"></div>
+      </section>
+
+      <aside class="panel queue-panel" aria-labelledby="queue-heading">
+        <div class="panel-head"><h2 id="queue-heading">People needing help</h2><span class="count" id="queue-count">–</span></div>
+        <div class="queue-items" id="queue"></div>
+        <div id="intake-presets" class="presets">
+          <span class="label">Try a sample report</span>
+          <div class="preset-buttons">
+            <button class="button mini" data-action="preset" data-preset="hinglish" type="button">Hinglish SMS</button>
+            <button class="button mini" data-action="preset" data-preset="forward" type="button">WhatsApp forward</button>
+            <button class="button mini" data-action="preset" data-preset="garbled" type="button">Garbled pin</button>
+          </div>
+        </div>
+      </aside>
+
+      <section class="metrics" id="metrics" aria-label="Drill metrics" aria-busy="true"></section>
+
+      <section class="panel evidence-panel" id="evidence-panel" aria-labelledby="evidence-heading">
+        <div id="evidence"></div>
+      </section>
+
+      <section class="panel audit-panel" aria-labelledby="audit-heading">
+        <div class="panel-head"><div><h2 id="audit-heading">Decision history</h2><p>Coordinator actions and evidence</p></div><span class="count" id="audit-count">–</span></div>
+        <div class="audit-history" id="audit"></div>
+      </section>
+    </section>
+    <footer class="footer"><span>CV-P03-018</span><span>Exercise only · All dispatches require coordinator approval</span></footer>
+  </main>
+
+  <dialog class="dialog" id="intake-dialog" aria-labelledby="intake-heading">
+    <form id="intake-form">
+      <div class="dialog-head"><h2 id="intake-heading">New incident report</h2><button class="icon-button" type="button" data-close="intake-dialog" aria-label="Close">×</button></div>
+      <div class="dialog-body fields">
+        <label>Report text<textarea name="text" required maxlength="2500" rows="4" placeholder="What happened? Include any known people, hazards or access details."></textarea></label>
+        <label>Source<select name="source"><option value="unverified">Unverified report</option><option value="witness">Direct witness</option><option value="forward">Forwarded message</option></select></label>
+        <div class="location-row">
+          <label>Latitude<input name="lat" inputmode="decimal" placeholder="Unknown"></label>
+          <label>Longitude<input name="lng" inputmode="decimal" placeholder="Unknown"></label>
+          <button class="button secondary" id="pick-location" type="button">Pick on map</button>
+        </div>
+        <label>Evidence photo <span class="muted">Optional · up to 4 MB</span><input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+        <p class="form-error" id="intake-error" role="alert" hidden></p>
+      </div>
+      <div class="dialog-actions"><button class="button quiet" type="button" data-close="intake-dialog">Cancel</button><button class="button primary" type="submit">Analyze and save</button></div>
+    </form>
+  </dialog>
+
+  <dialog class="dialog" id="decision-dialog" aria-labelledby="decision-heading">
+    <div class="dialog-head"><h2 id="decision-heading">Review dispatch</h2><button class="icon-button" type="button" data-close="decision-dialog" aria-label="Close">×</button></div>
+    <div id="decision-content"></div>
+  </dialog>
+
+  <dialog class="dialog rehearsal-dialog" id="rehearsal-dialog" aria-labelledby="rehearsal-title">
+    <div class="dialog-head"><h2 id="rehearsal-title">Rehearse the bridge decision</h2><button class="icon-button" type="button" data-close="rehearsal-dialog" aria-label="Close comparison">×</button></div>
+    <div class="dialog-body" id="rehearsal-content"></div>
+    <div class="dialog-actions"><button class="button primary" type="button" data-close="rehearsal-dialog">Back to the drill</button></div>
+  </dialog>
+
+  <dialog class="dialog guide-dialog" id="guide-dialog" aria-labelledby="guide-title">
+    <div class="dialog-head"><h2 id="guide-title">Your coordinator guide</h2><button class="icon-button" type="button" data-close="guide-dialog" aria-label="Close guide">×</button></div>
+    <div class="dialog-body" id="guide-content"></div>
+    <div class="dialog-actions"><a class="button quiet" href="{{ url_for('briefing') }}#walkthrough">Watch the walkthrough</a><button class="button primary" type="button" data-close="guide-dialog">Return to dashboard</button></div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <noscript><p class="no-script">Enable JavaScript to use the rescue drill.</p></noscript>
+</body>
+</html>
