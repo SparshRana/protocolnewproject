@@ -2,14 +2,22 @@
 
 import base64
 import json
+import logging
 import os
 import re
 import urllib.error
 import urllib.request
+from http.client import HTTPException
 from pathlib import Path
 
 
 FIXTURES = Path(__file__).parent / "static" / "fixtures"
+LOGGER = logging.getLogger(__name__)
+GOOGLE_ERROR_REASONS = {
+    "API_KEY_INVALID", "API_KEY_SERVICE_BLOCKED", "API_KEY_HTTP_REFERRER_BLOCKED",
+    "API_KEY_IP_ADDRESS_BLOCKED", "SERVICE_DISABLED", "CONSUMER_INVALID",
+    "BILLING_DISABLED", "RATE_LIMIT_EXCEEDED", "QUOTA_EXCEEDED",
+}
 PHOTO_LABELS = {
     "bridge-passable": {
         "depth": "UNKNOWN",
@@ -79,9 +87,12 @@ def reported_count(text):
 
 
 def gemini_json(prompt, image=None):
-    key = os.environ.get("GEMINI_API_KEY")
-    model = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
-    if not key or not re.fullmatch(r"[a-zA-Z0-9._-]+", model):
+    key = os.environ.get("GEMINI_API_KEY", "").strip()
+    model = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
+    if not key:
+        return None
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}", model):
+        LOGGER.warning("Gemini fallback: invalid model setting")
         return None
     parts = [{"text": prompt}]
     if image:
@@ -91,12 +102,12 @@ def gemini_json(prompt, image=None):
         f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
         data=json.dumps({
             "contents": [{"parts": parts}],
-            "generationConfig": {"responseMimeType": "application/json", "temperature": 0},
+            "generationConfig": {"responseMimeType": "application/json"},
         }).encode(),
         headers={"Content-Type": "application/json", "x-goog-api-key": key},
     )
     try:
-        with urllib.request.urlopen(request, timeout=5) as response:
+        with urllib.request.urlopen(request, timeout=8) as response:
             result = json.load(response)
         output = "".join(
             part.get("text", "")
@@ -104,9 +115,20 @@ def gemini_json(prompt, image=None):
             if not part.get("thought")
         )
         answer = json.loads(output)
-        return answer if isinstance(answer, dict) else None
-    except (OSError, urllib.error.URLError, ValueError, KeyError, IndexError, TypeError, AttributeError):
-        return None
+        if isinstance(answer, dict):
+            return answer
+        LOGGER.warning("Gemini fallback: response was not a JSON object (%s)", model)
+    except urllib.error.HTTPError as error:
+        reason = "unclassified"
+        try:
+            details = json.loads(error.read(8192)).get("error", {}).get("details", [])
+            reason = next((item["reason"] for item in details if item.get("reason") in GOOGLE_ERROR_REASONS), reason)
+        except (OSError, HTTPException, ValueError, TypeError, AttributeError):
+            pass
+        LOGGER.warning("Gemini fallback: HTTP %d (%s, %s)", error.code, reason, model)
+    except (OSError, HTTPException, ValueError, KeyError, IndexError, TypeError, AttributeError) as error:
+        LOGGER.warning("Gemini fallback: %s (%s)", type(error).__name__, model)
+    return None
 
 
 def extract(text, allow_gemini=False):
