@@ -12,14 +12,14 @@ With Python 3.11 or newer, run the following from this folder.
 ./run.sh
 ```
 
-Open [the field briefing](http://127.0.0.1:8000/) and select **Get started** for the interactive guide. The briefing includes the [captioned walkthrough](static/fixtures/who-waits-walkthrough.mp4). The launcher installs dependencies on first use. Subsequent runs of the exercise, including the bundled 3D district, flat map, and labeled scout photos, work offline. The 3D view uses WebGL. Browsers without WebGL open the offline flat map automatically. Set `PORT` to change the local port.
+Open [the field briefing](http://127.0.0.1:8000/) and select **Get started** to begin the four-step workflow. Choose **Guide me** any time for help. The briefing includes the [captioned walkthrough](static/fixtures/who-waits-walkthrough.mp4). The launcher installs dependencies on first use. Subsequent runs of the exercise, including the bundled 3D district, flat map, and labeled scout photos, work offline. The 3D view uses WebGL. Browsers without WebGL open the offline flat map automatically. Set `PORT` to change the local port.
 
 ## Judge walkthrough
 
-1. Reset the judge drill. Select **Review the duplicate** in the **Start here** bar and choose **Combine reports**. Compare the original messages, the conflicting counts, and the 18-point confidence increase from the independent parent observation.
-2. Read the **Who waits?** comparison. Boat-1 can reach the school in four simulated minutes and is the rooftop’s only option. The rooftop has a visible exercise countdown and verification flag.
-3. Select **Request a bridge photo** in the next-step bar. After about two seconds, the labeled scout photo marks the crossing passable. The recommended plan sends Truck-1 to the school in six minutes and Boat-1 to the rooftop in eight. Force Boat-1 to the school to see the rooftop still waiting under that choice.
-4. Use **Rehearse bridge outcomes** to compare both crossing assumptions against the same reports and team availability. This preview leaves the live dispatch state in place. Select **Approve recommended plan** and confirm. Alternatively, choose a team and record an override reason. Select an assigned incident and advance it through **In Progress** and **Resolved**. The decision history preserves the plan and outcome.
+1. Reset the judge drill. In **Review reports**, read the school report and its possible duplicate, then choose **Combine reports** or **Keep separate**. Compare the original messages, the conflicting counts, and the 18-point confidence increase from the independent parent observation.
+2. The **Assign teams** step shows who would be left waiting. Boat-1 can reach the school in four simulated minutes and is the rooftop’s only option. The rooftop has a visible exercise countdown and verification flag.
+3. Open **Check the bridge** and select **Request bridge photo**. After about two seconds, the labeled scout photo marks the crossing passable. The recommended plan sends Truck-1 to the school in six minutes and Boat-1 to the rooftop in eight. Force Boat-1 to the school to see the rooftop still waiting under that choice.
+4. Use **Rehearse bridge outcomes** to compare both crossing assumptions against the same reports and team availability. This preview leaves the live dispatch state in place. Select **Approve recommended plan** and confirm. Alternatively, choose a team and record an override reason. In **Track response**, select an assigned incident and advance it through **In Progress** and **Resolved**. The decision history preserves the plan and outcome.
 5. Drag the 3D district to rotate it, select a label to open its evidence, or switch to **Flat map**. Try **Simulate incoming reports** or submit your own fictional report by clicking a point in either district view and optionally attaching a photo. Garbled coordinates and missing headcounts remain unknown.
 
 ## How to interpret the screen

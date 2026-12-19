@@ -17,7 +17,9 @@ let decision = null;
 let toastTimer;
 let scoutTimer;
 let refreshActive = false;
-let guideRequested = new URLSearchParams(window.location.search).get("guide") === "1";
+let stage = "reports";
+let pickReturnStage = "reports";
+const workflow = ["reports", "access", "assign", "track"];
 let rehearsalReviewedRun = null;
 
 const drillMap = window.createDrillMap(selectEvidence, pickCoordinates);
@@ -82,6 +84,7 @@ function displayState(snapshot, restore = false) {
   state = snapshot;
   serverDifference = state.now - Date.now() / 1000;
   if (newDrill) {
+    stage = "reports";
     selection = {kind: "incident", id: "INC-01"};
     focusId = "INC-01";
     forcedTeam = "Boat-1";
@@ -95,10 +98,6 @@ function displayState(snapshot, restore = false) {
     selection = {kind: "incident", id: state.incidents[0]?.id};
   }
   draw();
-  if (guideRequested) {
-    guideRequested = false;
-    openGuide();
-  }
   if (newDrill) drillMap.fit();
   if (snapshot.created_incident) drillMap.focus(incidentById(snapshot.created_incident));
 
@@ -297,11 +296,12 @@ function renderDispatch(view) {
     title: view.chosen.items.length ? "Everyone has a team" : "No active incidents",
     detail: view.chosen.items.length ? "Each active incident is covered in this preview." : "Reset the drill to start another round.",
   };
+  const alternativeOpen = Boolean($("dispatch").querySelector(".dispatch-alternatives")?.open);
   $("dispatch").innerHTML = `
     <div class="dispatch-outcome ${status.kind}">
       <p class="label">${status.label}</p><strong>${escaped(status.title)}</strong><p>${status.detail}</p>
     </div>
-    ${view.keys.length ? `<label class="focus-picker"><span class="label">Test a team for</span><select id="focus-incident">
+    ${view.keys.length ? `<details class="dispatch-alternatives" ${alternativeOpen ? "open" : ""}><summary>Try a different assignment</summary><label class="focus-picker"><span class="label">Test a team for</span><select id="focus-incident">
       ${view.keys.map((id) => `<option value="${id}" ${id === focusId ? "selected" : ""}>${escaped(incidentById(id)?.title)}</option>`).join("")}
     </select></label>` : ""}
     ${view.options.length ? `<div class="rank-list">${view.options.map((option) => {
@@ -312,6 +312,7 @@ function renderDispatch(view) {
         <span class="eta ${option.eligible ? "" : "blocked"}">${option.eligible ? option.eta + " min" : "Unavailable"}</span>
       </button>`;
     }).join("")}</div>` : ""}
+    ${view.keys.length ? "</details>" : ""}
     ${state.bridge_rehearsal.PASSABLE ? `<button type="button" class="rehearsal-link" data-action="open-rehearsal"><span><strong>Rehearse bridge outcomes</strong><small>Compare the same reports with the crossing open or blocked.</small></span><span aria-hidden="true">↗</span></button>` : ""}
     <div class="plans ${same ? "single-plan" : ""}">
       ${same ? "" : planCard(view.title,view.chosen)}${planCard("Recommended plan",view.ideal,"best")}
@@ -416,6 +417,7 @@ function duplicateReview(incident) {
       return `<article class="data-box review-box">
         <h3>Potential duplicate · ${escaped(other?.title)}</h3>
         <p>${pair.distance_m} m apart · ${pair.similarity}% text match</p>
+        ${other?.reports.length ? `<blockquote class="related-report">${escaped(other.reports[0].text)}</blockquote>` : ""}
         <div class="evidence-tools">
           <button type="button" class="button primary" data-action="merge" data-primary="${pair.primary}" data-duplicate="${pair.duplicate}">Combine reports</button>
           <button type="button" class="button quiet" data-action="separate" data-primary="${pair.primary}" data-duplicate="${pair.duplicate}">Keep separate</button>
@@ -440,7 +442,7 @@ function incidentEvidence(incident) {
     ${incident.deadline && incident.status !== "Resolved" ? `<span class="count">Check again in ${countdown(incident.deadline)}</span>` : ""}
   </div>
   <div class="evidence-wrap">
-    <div class="evidence-body">
+    <details class="evidence-body score-details"><summary>Urgency and confidence details</summary>
       <div class="data-box">
         <div class="axis"><strong>${info.urgency_score}</strong><span class="label">Urgency / 100</span></div>
         ${Object.entries(info.breakdown).map(([name, points]) => `<div class="score-row">
@@ -463,16 +465,16 @@ function incidentEvidence(incident) {
           <dt>Coordinates</dt><dd>${field(incident.lat === null ? null : incident.lat.toFixed(5) + ", " + incident.lng.toFixed(5))}</dd>
         </dl>
       </div>
-    </div>
-    <div class="evidence-body">
+    </details>
+    <div class="evidence-body report-evidence">
       ${incident.status !== "Resolved" ? `<div class="evidence-tools">
         <button type="button" class="button secondary" data-action="scout" data-target="${incident.id}" ${scoutPending ? "disabled" : ""}>${scoutPending ? "Scout checking…" : "Request verification / scout"}</button>
         ${canAdvance ? `<button type="button" class="button primary" data-action="advance" data-id="${incident.id}" ${interrupted ? "disabled" : ""}>Mark ${nextStage}</button>
           <button type="button" class="button quiet" data-action="release" data-id="${incident.id}">Return to queue</button>` : ""}
       </div>` : ""}
       ${interrupted ? '<p class="impact">Truck-1’s approved route needs review after the change at Bridge-X.</p>' : ""}
-      ${duplicateReview(incident)}
       ${incident.reports.map(reportCard).join("")}
+      ${duplicateReview(incident)}
     </div>
   </div>`;
 }
@@ -547,46 +549,63 @@ function drawPlanning() {
   drillMap.render(state, selection, mapMode === "chosen" ? view.chosen : view.ideal);
 }
 
-function draw() {
-  const engine = $("engine-mode");
-  engine.lastChild.textContent = state.gemini_enabled ? " Gemini enabled" : " Offline rules ready";
-  const waiting = state.plans.coordinated.items.filter((item) => item.eta === null);
-  $("situation-line").textContent = state.bridge.status === "UNKNOWN" && state.bridge_impact
-    ? "Bridge access is unconfirmed. A field check could free the boat for the rooftop."
-    : waiting.length ? `${waiting.length} active incident${waiting.length === 1 ? " needs" : "s need"} a team.`
-      : state.plans.coordinated.items.length ? "Every active incident has a team in the recommended plan." : "No active incidents. The exercise is ready to reset.";
-  const next = state.duplicates[0];
-  const activeAssignment = state.incidents.find((incident) => ["Assigned","In Progress"].includes(incident.status));
-  const scoutPending = Boolean(state.scouting["Bridge-X"]);
-  let step;
-  if (next) {
-    step = {
-      label: "Start here",
-      message: incidentById(next.primary)?.alias === "A"
-        ? "Review the two school reports before combining them."
-        : "Check whether these reports describe the same incident.",
-      action: `<button type="button" class="button primary next-button" data-action="next-step" data-kind="incident" data-id="${next.primary}">Review the duplicate <span aria-hidden="true">→</span></button>`,
-    };
-  } else if (state.bridge_impact) {
-    step = {
-      label: "Next step",
-      message: "Check the bridge. If the truck can cross, the boat can go to the rooftop.",
-      action: `<button type="button" class="button primary next-button" data-action="scout" data-target="Bridge-X" ${scoutPending ? "disabled" : ""}>${scoutPending ? "Waiting for the scout…" : "Request a bridge photo"} <span aria-hidden="true">→</span></button>`,
-    };
-  } else if (activeAssignment) {
-    step = {
-      label: "Track the response",
-      message: "Teams have been assigned. Update their progress from the incident report.",
-      action: `<button type="button" class="button primary next-button" data-action="next-step" data-kind="incident" data-id="${activeAssignment.id}">Open assigned incident <span aria-hidden="true">→</span></button>`,
-    };
-  } else {
-    step = {
-      label: "Next step",
-      message: "Review the consequences of each assignment before confirming a dispatch.",
-      action: '<a class="button primary next-button" href="#dispatch-heading">Review the plan <span aria-hidden="true">→</span></a>',
-    };
+const forwardButton = (target,text) => `<button type="button" class="button primary stage-next" data-action="workflow" data-stage="${target}">${text} <span aria-hidden="true">→</span></button>`;
+
+function syncStage() {
+  const workspace = $("workflow-workspace");
+  workspace.dataset.stage = stage;
+  const panels = {
+    reports: ["queue-panel","evidence-panel"],
+    access: ["map-panel","evidence-panel"],
+    assign: ["dispatch-panel"],
+    track: ["queue-panel","evidence-panel","audit-panel","metrics"],
+  };
+  for (const id of new Set(Object.values(panels).flat())) $(id).hidden = !panels[stage].includes(id);
+  for (const button of document.querySelectorAll(".workflow-nav button")) {
+    if (button.dataset.stage === stage) button.setAttribute("aria-current","step");
+    else button.removeAttribute("aria-current");
   }
-  $("next-step").innerHTML = `<div><p class="label">${step.label}</p><p class="guide-copy">${step.message}</p></div>${step.action}`;
+  $("stage-kicker").textContent = `Step ${workflow.indexOf(stage)+1} of 4 · Banyan district`;
+  const next = $("next-step");
+  if (!state) return;
+  const bridgeStatus = state.bridge.status;
+  const duplicate = state.duplicates[0];
+  const pending = Boolean(state.scouting["Bridge-X"]);
+  const context = {
+    reports: ["Review incoming reports",duplicate ? "Two reports may describe the same incident. Check the evidence and decide whether to combine them." : "The reports are ready for dispatch planning.",forwardButton("access","Continue to the bridge")],
+    access: ["Can the truck cross?",bridgeStatus === "UNKNOWN" ? "The crossing is unconfirmed. A field photo can tell you whether the truck can reach the school." : bridgeStatus === "PASSABLE" ? "The bridge is passable. The truck can reach the school, freeing the boat for the rooftop." : "The bridge is blocked. The truck cannot reach the school by this route.",bridgeStatus === "UNKNOWN" ? `<button type="button" class="button primary stage-next" data-action="scout" data-target="Bridge-X" ${pending ? "disabled" : ""}>${pending ? "Waiting for the scout…" : "Request bridge photo"}</button>` : forwardButton("assign","Compare dispatch plans")],
+    assign: ["Assign the rescue teams","Check who will receive help and who will wait, then review the plan before confirming dispatch.",""],
+    track: ["Track the response","Select an incident to update its status. Review past actions in the decision history.",""],
+  }[stage];
+  $("stage-title").textContent = context[0];
+  $("situation-line").textContent = context[1];
+  next.innerHTML = context[2];
+}
+
+function showStage(target,{focus = true, keepEvidence = false} = {}) {
+  if (!workflow.includes(target)) return;
+  stage = target;
+  if (!keepEvidence && state) {
+    if (target === "access") selection = {kind:"bridge",id:"Bridge-X"};
+    if (target === "reports" || target === "track") {
+      const incident = target === "track"
+        ? state.incidents.find(i => ["Assigned","In Progress"].includes(i.status))
+        : incidentById(state.duplicates[0]?.primary);
+      if (incident || selection.kind !== "incident") selection = {kind:"incident",id:incident?.id || state.incidents[0]?.id};
+    }
+  }
+  syncStage();
+  if (state) { renderQueue(); renderEvidence(); drawPlanning(); }
+  if (focus) {
+    const title = $("stage-title");
+    title.setAttribute("tabindex","-1");
+    title.focus({preventScroll:true});
+    window.scrollTo(0,0);
+  }
+}
+
+function draw() {
+  syncStage();
   renderMetrics();
   renderQueue();
   renderBridge();
@@ -652,6 +671,7 @@ function pickCoordinates(lat, lng) {
   $("intake-form").elements.lat.value = lat.toFixed(5);
   $("intake-form").elements.lng.value = lng.toFixed(5);
   drillMap.setPicking(false);
+  showStage(pickReturnStage,{focus:false});
   $("intake-dialog").showModal();
 }
 
@@ -663,11 +683,14 @@ $("new-report").addEventListener("click", () => {
 $("reset-button").addEventListener("click", () => { if (state && !requestActive) resetDialog(); });
 $("pick-location").addEventListener("click", () => {
   $("intake-dialog").close();
+  pickReturnStage = stage;
+  showStage("access",{focus:false});
   drillMap.setPicking(true);
   $("map-heading").scrollIntoView({block: "nearest", behavior: "smooth"});
 });
 $("cancel-map-pick").addEventListener("click", () => {
   drillMap.setPicking(false);
+  showStage(pickReturnStage,{focus:false});
   $("intake-dialog").showModal();
 });
 $("map-fit").addEventListener("click", () => drillMap.fit());
@@ -694,32 +717,33 @@ document.addEventListener("click", async (event) => {
     return;
   }
   if (!state || button.disabled) return;
-  const {action, id, status, kind, target, team, primary, duplicate, strategy, preset, reason, plan, available} = button.dataset;
+  const {action, id, status, kind, target, team, primary, duplicate, strategy, preset, reason, plan, available, stage: pageStage} = button.dataset;
   switch (action) {
+    case "workflow": showStage(pageStage); break;
     case "select": selectEvidence(kind, id); break;
     case "open-guide": openGuide(); break;
     case "open-rehearsal": openRehearsal(); break;
     case "guide-evidence":
       $("guide-dialog").close();
+      showStage(kind === "incident" ? "reports" : "access");
       selectEvidence(kind,id);
       revealEvidence();
       break;
     case "guide-scout":
       $("guide-dialog").close();
+      showStage("access");
       await mutate("scout", {target:"Bridge-X"}, "Simulated scout check requested.");
       break;
     case "guide-dispatch":
       $("guide-dialog").close();
-      $("dispatch-heading").scrollIntoView({block:"nearest"});
-      $("dispatch-heading").setAttribute("tabindex","-1");
-      $("dispatch-heading").focus({preventScroll:true});
+      showStage("assign");
       break;
     case "next-step":
       selectEvidence(kind, id);
       revealEvidence();
       break;
     case "choose-team": forcedTeam = team; drawPlanning(); break;
-    case "map-plan": mapMode = plan; drawPlanning(); break;
+    case "map-plan": mapMode = plan; showStage("access",{keepEvidence:true}); break;
     case "review": reviewPlan(strategy); break;
     case "bridge": await mutate("bridge", {status}, "Bridge evidence and plans updated."); break;
     case "scout": await mutate("scout", {target}, "Simulated scout check requested."); break;
@@ -743,8 +767,8 @@ document.addEventListener("click", async (event) => {
       }
       $("confirm-plan").disabled = false;
       break;
-    case "confirm-plan": await mutate("approve", {...decision}, "Coordinator approval recorded.", true); break;
-    case "confirm-reset": await mutate("reset", {}, "Fresh judge drill ready.", true); break;
+    case "confirm-plan": if (await mutate("approve", {...decision}, "Coordinator approval recorded.", true)) showStage("track"); break;
+    case "confirm-reset": if (await mutate("reset", {}, "Fresh judge drill ready.", true)) showStage("reports"); break;
   }
 });
 

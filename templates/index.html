@@ -3,12 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#141920">
+  <meta name="theme-color" content="#f4f2ec">
   <meta name="description" content="A simulated rescue coordination drill with human-approved dispatch.">
   <title>Who Waits? | Rescue Command</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='command.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='workflow.css') }}">
   <script src="{{ url_for('static', filename='vendor/leaflet.js') }}" defer></script>
   <script src="{{ url_for('static', filename='map.js') }}" defer></script>
   <script src="{{ url_for('static', filename='app.js') }}" defer></script>
@@ -31,24 +32,21 @@
   </header>
 
   <main class="shell">
-    <section class="intro">
-      <div>
-        <p class="label challenge">Flood response exercise <span></span> CV-P03-018</p>
-        <h1>Coordinate the rescue</h1>
-        <p class="intro-copy" id="situation-line">Review who needs help and what each team can reach.</p>
-      </div>
-      <div class="intro-actions">
-        <span class="mode-label" id="engine-mode"><span></span> Offline rules ready</span>
-        <button type="button" class="button chaos" data-action="preset" data-preset="all">
-          <span class="chaos-icon" aria-hidden="true">ϟ</span> Simulate incoming reports
-        </button>
-      </div>
+    <nav class="workflow-nav" aria-label="Rescue workflow">
+      <button type="button" data-action="workflow" data-stage="reports" aria-current="step"><span>1</span> Review reports</button>
+      <button type="button" data-action="workflow" data-stage="access"><span>2</span> Check the bridge</button>
+      <button type="button" data-action="workflow" data-stage="assign"><span>3</span> Assign teams</button>
+      <button type="button" data-action="workflow" data-stage="track"><span>4</span> Track response</button>
+    </nav>
+    <section class="stage-heading" aria-labelledby="stage-title">
+      <div><p class="stage-kicker" id="stage-kicker">Step 1 of 4 · Banyan district</p>
+      <h1 id="stage-title">Review incoming reports</h1>
+      <p id="situation-line">Select a report and check whether it describes a new incident.</p></div>
+      <div id="next-step"></div>
     </section>
 
-    <div id="next-step" class="judge-guide" aria-label="Judge’s next step"></div>
-
-    <section class="workspace" aria-label="Command center">
-      <section class="panel map-panel" aria-labelledby="map-heading">
+    <section class="workspace" id="workflow-workspace" data-stage="reports" aria-label="Current step">
+      <section class="panel map-panel" id="map-panel" hidden aria-labelledby="map-heading">
         <div class="panel-head">
           <div><h2 id="map-heading">Banyan district</h2><p id="map-caption">Recommended routes shown</p></div>
           <div class="map-tools">
@@ -83,31 +81,32 @@
         <div class="bridge-bar" id="bridge"></div>
       </section>
 
-      <section class="panel dispatch-panel" aria-labelledby="dispatch-heading">
+      <section class="panel dispatch-panel" id="dispatch-panel" hidden aria-labelledby="dispatch-heading">
         <div class="panel-head"><div><h2 id="dispatch-heading">Dispatch desk</h2><p>Compare who gets a team and who waits.</p></div></div>
         <div id="dispatch"></div>
       </section>
 
-      <aside class="panel queue-panel" aria-labelledby="queue-heading">
+      <aside class="panel queue-panel" id="queue-panel" aria-labelledby="queue-heading">
         <div class="panel-head"><h2 id="queue-heading">People needing help</h2><span class="count" id="queue-count">–</span></div>
         <div class="queue-items" id="queue"></div>
-        <div id="intake-presets" class="presets">
-          <span class="label">Try a sample report</span>
+        <details id="intake-presets" class="presets">
+          <summary>Practice with sample reports</summary>
           <div class="preset-buttons">
+            <button class="button mini" data-action="preset" data-preset="all" type="button">Add all samples</button>
             <button class="button mini" data-action="preset" data-preset="hinglish" type="button">Hinglish SMS</button>
             <button class="button mini" data-action="preset" data-preset="forward" type="button">WhatsApp forward</button>
             <button class="button mini" data-action="preset" data-preset="garbled" type="button">Garbled pin</button>
           </div>
-        </div>
+        </details>
       </aside>
 
-      <section class="metrics" id="metrics" aria-label="Drill metrics" aria-busy="true"></section>
+      <section class="metrics" id="metrics" hidden aria-label="Drill metrics" aria-busy="true"></section>
 
       <section class="panel evidence-panel" id="evidence-panel" aria-labelledby="evidence-heading">
         <div id="evidence"></div>
       </section>
 
-      <section class="panel audit-panel" aria-labelledby="audit-heading">
+      <section class="panel audit-panel" id="audit-panel" hidden aria-labelledby="audit-heading">
         <div class="panel-head"><div><h2 id="audit-heading">Decision history</h2><p>Coordinator actions and evidence</p></div><span class="count" id="audit-count">–</span></div>
         <div class="audit-history" id="audit"></div>
       </section>
