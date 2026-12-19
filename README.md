@@ -12,7 +12,7 @@ With Python 3.11 or newer, run the following from this folder.
 ./run.sh
 ```
 
-Open [the field briefing](http://127.0.0.1:8000/) and select **Get started** to begin the four-step workflow. Choose **Guide me** any time for help. The briefing includes the [captioned walkthrough](static/fixtures/who-waits-walkthrough.mp4). The launcher installs dependencies on first use. Subsequent runs of the exercise, including the bundled 3D district, flat map, and labeled scout photos, work offline. The 3D view uses WebGL. Browsers without WebGL open the offline flat map automatically. Set `PORT` to change the local port.
+Open [the field briefing](http://127.0.0.1:8000/) and select **Get started** to begin the four-step workflow. Choose **Guide me** any time for help. The briefing includes the [narrated walkthrough with on-screen captions](static/fixtures/who-waits-walkthrough.mp4) and a text transcript. The launcher installs dependencies on first use. Subsequent runs of the exercise, including the bundled 3D district, flat map, and labeled scout photos, work offline. The 3D view uses WebGL. Browsers without WebGL open the offline flat map automatically. Set `PORT` to change the local port.
 
 ## Judge walkthrough
 

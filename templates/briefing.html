@@ -87,18 +87,20 @@
         <a class="text-link" href="{{ url_for('start') }}">Try the guided drill <span aria-hidden="true">→</span></a>
       </div>
       <div class="watch-video">
-        <video controls playsinline preload="metadata" poster="{{ url_for('static', filename='fixtures/district-briefing.jpg') }}" aria-label="Captioned video walkthrough of the Who Waits rescue drill">
+        <video controls playsinline preload="metadata" poster="{{ url_for('static', filename='fixtures/district-briefing.jpg') }}" aria-label="Narrated and captioned video walkthrough of the Who Waits rescue drill">
           <source src="{{ url_for('static', filename='fixtures/who-waits-walkthrough.mp4') }}" type="video/mp4">
           <a href="{{ url_for('static', filename='fixtures/who-waits-walkthrough.mp4') }}">Download the walkthrough video</a>
         </video>
       </div>
       <details class="transcript">
-        <summary>Read the walkthrough</summary>
+        <summary>Read the video transcript</summary>
         <ol>
-          <li>Click <strong>Get started</strong> to review the school reports. Combine them if they describe the same event.</li>
-          <li>Open <strong>Check the bridge</strong>. Drag to rotate the 3D district, zoom in, or select <strong>Bridge close-up</strong>. Request a field photo to find out if the truck can cross.</li>
-          <li>Open <strong>Assign teams</strong> and use <strong>Rehearse bridge outcomes</strong> to compare a blocked crossing with a passable one. A passable crossing lets the truck reach the school while the boat goes to the rooftop.</li>
-          <li>Review and confirm the recommended plan. Open an assigned incident to update progress and check the decision history.</li>
+          <li>Who Waits? helps you turn flood reports into a rescue plan. One boat, one truck, and two calls for help.</li>
+          <li>Read the two school reports. If they describe the same flood, combine them.</li>
+          <li>Drag to turn the model. Expand the view and zoom in on the bridge to see it up close. Reset the view, or switch to the flat map for a view from above.</li>
+          <li>Request a bridge photo. The scout checks whether the truck can cross.</li>
+          <li>Send the boat to the school, and the rooftop is left waiting. If the bridge is open, the truck takes the school. The boat reaches the rooftop.</li>
+          <li>Review the plan. Confirm dispatch when you’re ready. Track each rescue and check the decision history to see what you approved.</li>
         </ol>
       </details>
     </section>
