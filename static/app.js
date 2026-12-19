@@ -861,7 +861,7 @@ document.addEventListener("submit", async (event) => {
 refresh(true);
 setInterval(updateClocks, 1000);
 setInterval(() => {
-  if (!$("intake-dialog").open && !$("decision-dialog").open && !document.querySelector("#bridge-photo-form input")?.files.length) {
+  if (document.visibilityState === "visible" && !$("intake-dialog").open && !$("decision-dialog").open && !document.querySelector("#bridge-photo-form input")?.files.length) {
     refresh();
   }
-}, 15000);
+}, 60000);

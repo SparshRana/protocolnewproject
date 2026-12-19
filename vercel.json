@@ -1,0 +1,5 @@
+{
+  "framework": "flask",
+  "buildCommand": "mkdir -p public/static && cp -R static/. public/static/",
+  "regions": ["iad1"]
+}

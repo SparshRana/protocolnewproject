@@ -3,12 +3,14 @@
 import json
 import math
 import os
+import re
+import secrets
 import sqlite3
 import time
 from contextlib import closing, contextmanager
 from pathlib import Path
 
-from flask import Flask, Response, jsonify, render_template, request
+from flask import Flask, Response, g, jsonify, redirect, render_template, request, url_for
 
 from domain import (
     BRIDGE,
@@ -23,7 +25,12 @@ from domain import (
     seed_drill,
     summary,
 )
+from drill_storage import DrillStorageError, PrivateDrillStore
 from intelligence import analyze_photo, extract, fixture_photo
+
+
+BROWSER_COOKIE = 'who_waits_drill'
+BROWSER_ID = re.compile(r'[A-Za-z0-9_-]{43}')
 
 
 SCHEMA = """
@@ -65,13 +72,6 @@ def connect(database):
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA foreign_keys = ON")
     return db
-
-
-@contextmanager
-def transaction(database):
-    with closing(connect(database)) as db, db:
-        db.execute("BEGIN IMMEDIATE")
-        yield db
 
 
 def record(db, run, now, action, message, details=None):
@@ -370,10 +370,51 @@ def create_app(database=None):
     app = Flask(__name__)
     app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
     database = Path(database or os.environ.get("DRILL_DB") or Path(app.instance_path) / "drill.sqlite3")
-    database.parent.mkdir(parents=True, exist_ok=True)
-    with closing(connect(database)) as db, db:
-        db.executescript(SCHEMA)
+    public_host = bool(os.environ.get("VERCEL"))
+    blob_token = os.environ.get("BLOB_READ_WRITE_TOKEN")
+    store = PrivateDrillStore(blob_token) if blob_token else None
+    session_dir = database.parent / (database.stem + "-sessions")
 
+    def browser_id():
+        if not hasattr(g, "drill_browser"):
+            candidate = request.cookies.get(BROWSER_COOKIE, "")
+            if BROWSER_ID.fullmatch(candidate):
+                g.drill_browser = candidate
+            else:
+                g.drill_browser = secrets.token_urlsafe(32)
+                g.issue_drill_cookie = True
+        return g.drill_browser
+
+    @contextmanager
+    def session_database():
+        ident = browser_id()
+        if store is None:
+            if public_host:
+                raise DrillStorageError("The exercise storage is not configured.")
+            session_dir.mkdir(parents=True, exist_ok=True)
+            local = session_dir / (ident + ".sqlite3")
+            with closing(connect(local)) as db:
+                db.executescript(SCHEMA)
+                with db:
+                    db.execute("BEGIN IMMEDIATE")
+                    yield db
+            return
+
+        contents, etag = store.load(ident)
+        with closing(connect(":memory:")) as db:
+            if contents:
+                db.deserialize(contents)
+                db.execute("PRAGMA foreign_keys = ON")
+            else:
+                db.executescript(SCHEMA)
+            changes = db.total_changes
+            with db:
+                db.execute("BEGIN IMMEDIATE")
+                yield db
+            if db.total_changes != changes:
+                store.save(ident, db.serialize(), etag)
+
+    @app.errorhandler(DrillStorageError)
     @app.errorhandler(DrillError)
     def handle_error(error):
         return jsonify(error=str(error)), error.status
@@ -390,21 +431,33 @@ def create_app(database=None):
             "default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; "
             "style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
         )
-        if request.path.startswith("/api/"):
-            response.headers["Cache-Control"] = "no-store"
+        if getattr(g, "issue_drill_cookie", False):
+            response.set_cookie(
+                BROWSER_COOKIE, g.drill_browser, httponly=True, samesite="Lax",
+                secure=public_host or request.is_secure, max_age=172800,
+            )
+        if request.path.startswith("/api/") or request.path in {"/drill", "/start"}:
+            response.headers["Cache-Control"] = "private, no-store"
         return response
 
     @app.get("/")
     def briefing():
         return render_template("briefing.html")
 
+    @app.get("/start")
+    def start():
+        g.drill_browser = secrets.token_urlsafe(32)
+        g.issue_drill_cookie = True
+        return redirect(url_for("index", guide=1), code=303)
+
     @app.get("/drill")
     def index():
+        browser_id()
         return render_template("index.html")
 
     @app.get("/api/state")
     def get_state():
-        with transaction(database) as db:
+        with session_database() as db:
             now = time.time()
             run, revision, state = current_run(db, now)
             return jsonify(public_state(db, run, revision, state, now))
@@ -414,7 +467,7 @@ def create_app(database=None):
         payload = request.get_json(silent=True)
         if not isinstance(payload, dict):
             raise DrillError("Send a coordinator action.")
-        with transaction(database) as db:
+        with session_database() as db:
             now = time.time()
             run, revision, state = current_run(db, now)
             require_current(run, revision, payload)
@@ -435,7 +488,7 @@ def create_app(database=None):
         source = {"witness": "Direct witness", "forward": "Forwarded report"}.get(form.get("source"), "Unverified web report")
         analysis = extract(text, allow_gemini=True)
         photo_input = incoming_photo(request.files.get("photo"))
-        with transaction(database) as db:
+        with session_database() as db:
             now = time.time()
             run, revision, state = current_run(db, now)
             require_current(run, revision, form)
@@ -452,7 +505,7 @@ def create_app(database=None):
         photo_input = incoming_photo(request.files.get("photo"))
         if photo_input is None:
             raise DrillError("Choose an exercise photo.")
-        with transaction(database) as db:
+        with session_database() as db:
             now = time.time()
             run, revision, state = current_run(db, now)
             require_current(run, revision, request.form)
@@ -469,7 +522,7 @@ def create_app(database=None):
 
     @app.get("/api/photo/<int:ident>")
     def photo(ident):
-        with closing(connect(database)) as db:
+        with session_database() as db:
             row = db.execute("SELECT content, media_type FROM photo WHERE id = ?", (ident,)).fetchone()
         if row is None:
             raise DrillError("Photo not found.", 404)
@@ -478,5 +531,8 @@ def create_app(database=None):
     return app
 
 
+app = create_app()
+
+
 if __name__ == "__main__":
-    create_app().run(host=os.environ.get("HOST", "127.0.0.1"), port=int(os.environ.get("PORT", "8000")))
+    app.run(host=os.environ.get("HOST", "127.0.0.1"), port=int(os.environ.get("PORT", "8000")))

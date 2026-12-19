@@ -14,7 +14,7 @@
     <a href="{{ url_for('briefing') }}" class="brief-brand"><span class="wave" aria-hidden="true">≈</span> Who Waits?</a>
     <a class="nav-link" href="#method">How it works <span aria-hidden="true">↘</span></a>
     <a class="nav-link" href="{{ url_for('index', view='3d') }}">Explore the 3D district</a>
-    <a class="nav-primary" href="{{ url_for('index', guide=1) }}">Get started <span aria-hidden="true">↗</span></a>
+    <a class="nav-primary" href="{{ url_for('start') }}">Get started <span aria-hidden="true">↗</span></a>
   </header>
   <main>
     <section class="hero wrap" aria-labelledby="brief-title">
@@ -23,7 +23,7 @@
         <h1 id="brief-title">One boat.<br><em>Two calls.</em></h1>
         <p class="lede"><strong>Who Waits? is a flood-response simulator.</strong> It helps a coordinator combine duplicate SOS reports, verify access with field evidence, and compare rescue plans before assigning teams. Each plan shows who gets help, how soon a team can arrive, and who is still waiting.</p>
         <div class="entry">
-          <a class="start" href="{{ url_for('index', guide=1) }}" aria-label="Get started with the guided rescue drill">Get started <span aria-hidden="true">→</span></a>
+          <a class="start" href="{{ url_for('start') }}" aria-label="Get started with the guided rescue drill">Get started <span aria-hidden="true">→</span></a>
           <a class="text-link watch-link" href="#walkthrough">Watch the walkthrough <span aria-hidden="true">↓</span></a>
         </div>
         <p class="exercise-note">CV-P03-018 · Simulated flood-response exercise</p>
@@ -84,7 +84,7 @@
     <section class="walkthrough wrap" id="walkthrough" aria-labelledby="walkthrough-title">
       <div class="watch-header">
         <div><p class="eyebrow"><span></span> Walkthrough</p><h2 id="walkthrough-title">Watch a rescue decision unfold.</h2></div>
-        <a class="text-link" href="{{ url_for('index', guide=1) }}">Try the guided drill <span aria-hidden="true">→</span></a>
+        <a class="text-link" href="{{ url_for('start') }}">Try the guided drill <span aria-hidden="true">→</span></a>
       </div>
       <div class="watch-video">
         <video controls playsinline preload="metadata" poster="{{ url_for('static', filename='fixtures/district-briefing.jpg') }}" aria-label="Captioned video walkthrough of the Who Waits rescue drill">
