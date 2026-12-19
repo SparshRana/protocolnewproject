@@ -34,15 +34,17 @@ function now() {
   return Date.now() / 1000 + serverDifference;
 }
 
+function checkInText(seconds) { return seconds <= 0 ? "Due now" : timeLeft(seconds); }
+
 function countdown(deadline) {
   return deadline === null || deadline === undefined
     ? '<span class="unknown">UNKNOWN</span>'
-    : `<span class="countdown" data-deadline="${deadline}">${timeLeft(deadline - now())}</span>`;
+    : `<span class="countdown" data-deadline="${deadline}">${checkInText(deadline - now())}</span>`;
 }
 
 function updateClocks() {
   for (const clock of document.querySelectorAll("[data-deadline]")) {
-    clock.textContent = timeLeft(Number(clock.dataset.deadline) - now());
+    clock.textContent = checkInText(Number(clock.dataset.deadline) - now());
   }
 }
 
@@ -271,7 +273,7 @@ function planCard(title, plan, style = "") {
       return `<li class="plan-item">
         <strong title="${escaped(item.title)}">${item.alias ? item.alias + " · " : ""}${escaped(item.title)}</strong>
         <span class="assignment ${arrived ? "" : "waiting"}" title="${escaped(item.reason)}">${row}</span>
-        ${arrived ? "" : `<span class="clock-note">Check again in ${countdown(item.deadline)}</span>`}
+        ${arrived ? "" : `<span class="clock-note">Check-in · ${countdown(item.deadline)}</span>`}
       </li>`;
     }).join("") || '<li class="plan-item">No active incidents.</li>'}</ul>
   </article>`;
@@ -285,10 +287,10 @@ function renderDispatch(view) {
   const difference = view.chosen.uncovered - view.ideal.uncovered;
   const status = waiting.length ? {
     kind: "has-waiting",
-    label: same ? "Waiting for a team" : "Waiting under your choice",
+    label: same ? "Waiting for a team" : "Waiting if you choose this plan",
     title: waiting.map((item) => item.title).join(", "),
     detail: difference > 0 ? (view.ideal.uncovered === 0 && view.ideal.late === 0 ? "The recommended plan gets a team to every active incident." : `The recommended plan reaches ${difference} more ${difference === 1 ? "incident" : "incidents"}.`)
-      : waiting.length === 1 && waiting[0].deadline ? `Next simulated check-in · ${countdown(waiting[0].deadline)}`
+      : waiting.length === 1 && waiting[0].deadline ? `Simulated check-in · ${countdown(waiting[0].deadline)}`
       : `${waiting.length} ${waiting.length === 1 ? "incident has" : "incidents have"} no team in this plan.`,
   } : delayed.length ? {
     kind: "has-waiting", label: "Arrival after the check-in window",
@@ -442,7 +444,7 @@ function incidentEvidence(incident) {
   return `<div class="panel-head"><div><div class="evidence-title"><h2 id="evidence-heading">${escaped(incident.title)}</h2>${badge(info.level)}</div>
     <p>${escaped(incident.id)} · ${incident.review_duplicate ? "Awaiting duplicate review" : escaped(incident.status)}
       ${incident.assignment ? " · " + escaped(incident.assignment.team) : ""}</p></div>
-    ${incident.deadline && incident.status !== "Resolved" ? `<span class="count">Check again in ${countdown(incident.deadline)}</span>` : ""}
+    ${incident.deadline && incident.status !== "Resolved" ? `<span class="count">Check-in · ${countdown(incident.deadline)}</span>` : ""}
   </div>
   <div class="evidence-wrap">
     <details class="evidence-body score-details"><summary>Urgency and confidence details</summary>
@@ -471,7 +473,7 @@ function incidentEvidence(incident) {
     </details>
     <div class="evidence-body report-evidence">
       ${incident.status !== "Resolved" ? `<div class="evidence-tools">
-        <button type="button" class="button secondary" data-action="scout" data-target="${incident.id}" ${scoutPending ? "disabled" : ""}>${scoutPending ? "Scout checking…" : "Request verification / scout"}</button>
+        <button type="button" class="button secondary" data-action="scout" data-target="${incident.id}" ${scoutPending ? "disabled" : ""}>${scoutPending ? "Scout checking…" : "Request a field check"}</button>
         ${canAdvance ? `<button type="button" class="button primary" data-action="advance" data-id="${incident.id}" ${interrupted ? "disabled" : ""}>Mark ${nextStage}</button>
           <button type="button" class="button quiet" data-action="release" data-id="${incident.id}">Return to queue</button>` : ""}
       </div>` : ""}
@@ -587,7 +589,7 @@ function syncStage() {
     button.classList.toggle("step-done",done);
   }
   const context = {
-    reports: ["Review incoming reports",duplicate ? "Two reports may describe the same incident. Check the evidence and decide whether to combine them." : "The reports are ready for dispatch planning.",duplicate ? "" : forwardButton("access","Continue to the bridge")],
+    reports: ["Review incoming reports",duplicate ? "Two reports may describe the same incident. Check the evidence and decide whether to combine them." : "Continue to the bridge to check which teams can reach the incidents.",duplicate ? "" : forwardButton("access","Continue to the bridge")],
     access: ["Can the truck cross?",bridgeStatus === "UNKNOWN" ? "The crossing is unconfirmed. A field photo can tell you whether the truck can reach the school." : bridgeStatus === "PASSABLE" ? "The bridge is passable. The truck can reach the school, freeing the boat for the rooftop." : "The bridge is blocked. The truck cannot reach the school by this route.",bridgeStatus === "UNKNOWN" ? `<button type="button" class="button primary stage-next" data-action="scout" data-target="Bridge-X" ${pending ? "disabled" : ""}>${pending ? "Waiting for the scout…" : "Request bridge photo"}</button>` : forwardButton("assign","Compare dispatch plans")],
     assign: ["Assign the rescue teams","Check who will receive help and who will wait, then review the plan before confirming dispatch.",""],
     track: ["Track the response","Select an incident to update its status. Review past actions in the decision history.",""],

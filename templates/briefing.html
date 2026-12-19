@@ -7,6 +7,7 @@
   <meta name="description" content="Turn incoming flood reports into a rescue plan and see who is left waiting before you assign a team.">
   <title>Who Waits? | Flood response exercise</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='briefing.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='ink.css') }}">
 </head>
 <body>
   <header class="brief-header wrap">
@@ -20,17 +21,34 @@
       <div class="hero-copy">
         <p class="eyebrow"><span></span> Disaster intelligence and rescue coordination</p>
         <h1 id="brief-title">One boat.<br><em>Two calls.</em></h1>
-        <p class="lede"><strong>Who Waits? is a flood-response simulator.</strong> It turns scattered SOS reports into incidents, checks what rescue teams can reach, and shows who would be left waiting under each plan. You decide what gets dispatched.</p>
+        <p class="lede"><strong>Who Waits? is a flood-response simulator.</strong> It helps a coordinator combine duplicate SOS reports, verify access with field evidence, and compare rescue plans before assigning teams. Each plan shows who gets help, how soon a team can arrive, and who is still waiting.</p>
         <div class="entry">
           <a class="start" href="{{ url_for('index', guide=1) }}" aria-label="Get started with the guided rescue drill">Get started <span aria-hidden="true">→</span></a>
           <a class="text-link watch-link" href="#walkthrough">Watch the walkthrough <span aria-hidden="true">↓</span></a>
         </div>
-        <p class="exercise-note">CV-P03-018 · Fictional incidents and resources</p>
+        <p class="exercise-note">CV-P03-018 · Simulated flood-response exercise</p>
       </div>
       <figure class="hero-photo">
         <div class="photo-mask"><img src="{{ url_for('static', filename='fixtures/district-briefing.jpg') }}" alt="Illustrative aerial view of a flooded district with buildings, an access bridge, and a small rescue boat" width="1536" height="1024" fetchpriority="high"></div>
         <figcaption><span><i></i> Banyan district</span><span>Fictional exercise scene</span></figcaption>
       </figure>
+    </section>
+
+    <section class="field-notes wrap" aria-labelledby="field-title">
+      <header class="field-heading">
+        <div><p class="eyebrow"><span></span> Inside the exercise</p><h2 id="field-title">Start with the evidence.</h2></div>
+        <p>In Banyan district, students are stranded at a school and four people report being on a rooftop. The control room has one boat, one truck, and a bridge it hasn’t checked.</p>
+      </header>
+      <div class="field-grid">
+        <figure class="field-note">
+          <img src="{{ url_for('static', filename='fixtures/rooftop.jpg') }}" alt="Illustrative field check of a roof nearly surrounded by floodwater" width="1536" height="1024" loading="lazy">
+          <figcaption><strong>Riverside rooftop</strong><span>One urgent message. Four people reported. Boat access only.</span></figcaption>
+        </figure>
+        <figure class="field-note">
+          <img src="{{ url_for('static', filename='fixtures/response-field.jpg') }}" alt="Illustrative rescue team preparing a boat on the riverbank" width="1536" height="1024" loading="lazy">
+          <figcaption><strong>The field check</strong><span>Ask whether the truck can cross before committing the boat.</span></figcaption>
+        </figure>
+      </div>
     </section>
 
     <section class="method wrap" id="method" aria-labelledby="method-title">
@@ -51,9 +69,10 @@
         <h2 id="scenario-title">One bridge. Two outcomes.</h2>
         <p>The boat can reach the school fastest. It’s also the only way to the rooftop. The crossing determines whether the truck can take the school and free the boat for the rooftop.</p>
         <div class="scenario-branches">
-          <div><span>Bridge blocked</span><strong>One site waits</strong><p>The boat can reach one site. The truck stays on the west bank.</p></div>
-          <div><span>Bridge passable</span><strong>Both sites get a team</strong><p>Truck to the school. Boat to the rooftop.</p></div>
+          <div><span>Bridge blocked</span><strong>One site waits</strong><p>Boat to school in 4 min. The rooftop waits.</p></div>
+          <div><span>Bridge passable</span><strong>Both sites get a team</strong><p>Truck to school in 6 min. Boat to rooftop in 8 min.</p></div>
         </div>
+        <p class="branch-foot">With the crossing open, the school waits two minutes longer and the rooftop gets a team. Times are simulated.</p>
         <a class="text-link" href="{{ url_for('index', view='3d') }}">Explore the 3D district <span aria-hidden="true">→</span></a>
       </div>
       <figure class="scenario-photo">

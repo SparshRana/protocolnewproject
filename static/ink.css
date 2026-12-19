@@ -1,0 +1,52 @@
+/* Paper, charcoal and accessible, narrowly applied status color. */
+:root {
+  --bg:#f4f3ef; --paper:#f4f3ef; --paper-white:#fffefa;
+  --ink:#222220; --text:#232321; --teal:#363633; --leaf:#242423; --green-ink:#282826;
+  --edge:#dcdbd5; --divider:#e5e3db; --rule:#dbd8d0; --muted:#53534f;
+}
+.topbar { background:#fbfaf6; }
+.topbar-inner,.footer { border-color:#e0ddd4; }
+.topbar .brand,.topbar .brand-text,.field-back,.brief-brand { color:var(--ink); }
+.topbar .brand-mark,.brief-brand .wave { color:#222220; background:#ebe8df; }
+.topbar .sim-label,.exercise-note { color:#4e4b43; border-color:#d8d4c9; }
+.start,.topbar .button.primary,.button.primary,.judge-guide .next-button,.landmark-controls button[aria-pressed="true"] {
+  background:#232322; color:#fffefa; border-color:#232322;
+}
+.start:hover,.button.primary:hover:not(:disabled),.topbar .button.primary:hover:not(:disabled) { background:#40403d; border-color:#40403d; color:white; }
+.topbar .guide-toggle { background:#f1efea !important; border-color:#d9d6cc !important; }
+.topbar .button.quiet,.button.secondary,.button.quiet,.button.mini { color:#292928; border-color:#d7d4cb; }
+.button.secondary,.button.mini { background:#f2f0eb; }
+.text-link,.nav-link,.nav-primary,.field-back:hover { color:#282826; }
+.nav-primary { border-color:#a6a39a; }
+.stage-heading h1,#workflow-workspace .panel-head h2,.stage-kicker,#situation-line { color:#282826; }
+.workflow-nav { background:#e8e6df; }
+.workflow-nav button { color:#454540; }
+.workflow-nav button span,.workflow-nav .step-done span { background:#dbd9d1; color:#252523; }
+.workflow-nav button[aria-current="step"] { background:#fffefa; color:#252523; border-color:#cfcdc3; }
+.workflow-nav button[aria-current="step"] span,.workflow-nav .step-done[aria-current="step"] span { background:#252524; color:white; }
+#workflow-workspace .queue-card.selected { border-color:#9b9991; border-left-color:#20201f; background:#eeece6; }
+.risk-tag,.risk-tag.critical { background:#f6e8e1;color:#7e3023;border-color:#dbb8aa; }
+.risk-tag.copy-tag,.tag,.badge,.count { background:#eeece5; color:#393936; border-color:#d8d5cc; }
+.dispatch-outcome.has-coverage,.plan.best,.rehearsal-link,.rehearsal-note { background:#eeede8; color:#292927; border-color:#d0cec3; }
+.plan.best .plan-head,.plan.best .assignment,.rehearsal-link strong,.rehearsal-link small { color:#292927; }
+.plan.best .assignment.waiting { color:#7d382c; }
+.guide-marker,.guide-step.current .guide-marker,.guide-state { background:#e5e3dc;color:#32322f; }
+.guide-step.current .guide-marker { background:#262625;color:white; }
+.view-switch .button[aria-pressed="true"],.view-tools .button[aria-pressed="true"],.rank-button[aria-pressed="true"],.bridge-select button.passable[aria-pressed="true"] { color:#232321; background:#e7e5dd; border-color:#a5a298; }
+.district-label.team-label .district-label-dot,.district-label.is-resolved .district-label-dot { background:#e4e2da; color:#2b2b29; }
+.pin-icon.team { background:#eeeae0; border-color:#d4d0c4; color:#282826; }
+.method-list h3,.method-list p,.lede,.scenario-copy p { color:#363633; }
+.scenario-branches > div:last-child { background:#edebe3; border-color:#d7d3c7; }
+.scenario-copy .branch-foot { font-size:14px; color:#55544f; }
+.hero-photo figcaption,.field-note figcaption { color:#413f36; }
+.field-notes { border-top:1px solid var(--rule); padding: clamp(30px,5vw,66px) 0; }
+.field-heading { display:grid; grid-template-columns:1.25fr 1fr; align-items:end; gap:24px; margin-bottom:20px; }
+.field-heading h2 { font:500 clamp(32px,5vw,59px)/1.02 Georgia,serif; letter-spacing:-.055em; margin:8px 0 0; }
+.field-heading > p { font-size:16px; line-height:1.55; color:#44433e; max-width:43ch; }
+.field-grid { display:grid; grid-template-columns:1fr 1fr; gap:15px; }
+.field-note { min-width:0; }
+.field-note img { width:100%; height:clamp(190px,25vw,365px); display:block; object-fit:cover; border-radius:6px 23px 6px 6px; }
+.field-note + .field-note img { border-radius:23px 6px 6px 6px; }
+.field-note figcaption { display:grid; gap:4px; padding:10px 0 0; font-size:13px; }
+.field-note figcaption strong { color:#232220; font:650 20px/1.1 Georgia,serif; }
+@media(max-width:640px) { .field-heading { grid-template-columns:1fr; gap:9px; } .field-grid { grid-template-columns:1fr; } }
