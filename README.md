@@ -1,0 +1,41 @@
+# Who Waits?
+
+CV-P03-018 · Disaster Intelligence & Rescue Resource Coordination
+
+In this simulated flood drill, a coordinator can preview who will receive help and who will wait before assigning either rescue team.
+
+## Run locally
+
+With Python 3.11 or newer, run the following from this folder.
+
+```sh
+./run.sh
+```
+
+Open [the field briefing](http://127.0.0.1:8000/) and select **Get started** for the interactive guide. The briefing includes the [captioned walkthrough](static/fixtures/who-waits-walkthrough.mp4). The launcher installs dependencies on first use. Subsequent runs of the exercise, including the bundled 3D district, flat map, and labeled scout photos, work offline. The 3D view uses WebGL. Browsers without WebGL open the offline flat map automatically. Set `PORT` to change the local port.
+
+## Judge walkthrough
+
+1. Reset the judge drill. Select **Review the duplicate** in the **Start here** bar and choose **Combine reports**. Compare the original messages, the conflicting counts, and the 18-point confidence increase from the independent parent observation.
+2. Read the **Who waits?** comparison. Boat-1 can reach the school in four simulated minutes and is the rooftop’s only option. The rooftop has a visible exercise countdown and verification flag.
+3. Select **Request a bridge photo** in the next-step bar. After about two seconds, the labeled scout photo marks the crossing passable. The recommended plan sends Truck-1 to the school in six minutes and Boat-1 to the rooftop in eight. Force Boat-1 to the school to see the rooftop still waiting under that choice.
+4. Use **Rehearse bridge outcomes** to compare both crossing assumptions against the same reports and team availability. This preview leaves the live dispatch state in place. Select **Approve recommended plan** and confirm. Alternatively, choose a team and record an override reason. Select an assigned incident and advance it through **In Progress** and **Resolved**. The decision history preserves the plan and outcome.
+5. Drag the 3D district to rotate it, select a label to open its evidence, or switch to **Flat map**. Try **Simulate incoming reports** or submit your own fictional report by clicking a point in either district view and optionally attaching a photo. Garbled coordinates and missing headcounts remain unknown.
+
+## How to interpret the screen
+
+- The urgency score weights danger, population and vulnerability independently of information confidence. A confirmed merge links the raw reports and preserves conflicting counts. An independent observation can add 18 confidence points.
+- The countdown is a drill escalation timer. The route times and photo labels are exercise inputs. The bridge scout can update the simulation automatically, and a coordinator authorizes every assignment.
+- Coverage compares both plans using the same snapshot. Mean time to assign is measured from intake to first approval. Reports combined is the share of raw reports consolidated. Priority check reports agreement with the labeled drill examples.
+- The SQLite decision history is append-only through the application. A reset starts a separate run while preserving prior rows. The exercise uses a shared coordinator session per database.
+
+## Gemini and deployment
+
+Set `GEMINI_API_KEY` to enable optional text and photo analysis. Use synthetic inputs when enabling it. Both district views use fictional aerial imagery. The interactive 3D view adds modeled buildings, bridge sections, and vehicles, using the aerial imagery as terrain. `GEMINI_MODEL` defaults to `gemini-2.5-flash`. Headcounts come from the report text. Arbitrary photo uploads need a coordinator review or Gemini observations, and confirmed photo fixtures work offline. The optional OpenStreetMap layer uses an internet connection. [Gemini image understanding](https://ai.google.dev/gemini-api/docs/image-understanding) · [Leaflet](https://leafletjs.com/) · [Three.js](https://threejs.org/)
+
+For Render, use the commands below with this directory as the service root. To preserve runs across redeployments, set `DRILL_DB` to a path on persistent storage.
+
+```sh
+pip install -r requirements.txt
+gunicorn --bind "0.0.0.0:$PORT" 'app:create_app()'
+```
