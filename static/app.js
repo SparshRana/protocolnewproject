@@ -17,8 +17,9 @@ let decision = null;
 let toastTimer;
 let scoutTimer;
 let refreshActive = false;
-let stage = "reports";
+let stage = new URLSearchParams(window.location.search).get("view") === "3d" ? "access" : "reports";
 let pickReturnStage = "reports";
+if (stage === "access") selection = {kind:"bridge",id:"Bridge-X"};
 const workflow = ["reports", "access", "assign", "track"];
 let rehearsalReviewedRun = null;
 
@@ -201,12 +202,12 @@ function renderQueue() {
     const details = incident.summary;
     const stage = incident.review_duplicate ? "Review possible duplicate" : incident.status === "Unassigned"
       ? (incident.lat === null ? "Location unknown" : `Urgency ${details.urgency_score}`) : incident.status;
-    const warning = incident.status === "Resolved" ? "" : incident.review_duplicate
-      ? "Possible duplicate" : details.verify_now ? "VERIFY NOW (LOW CONFIDENCE)" : "";
+    const warning = incident.status === "Resolved" || incident.review_duplicate ? ""
+      : details.verify_now ? "Urgent · needs verification" : "";
     return `<button type="button" class="queue-card ${details.level.toLowerCase()} ${incident.review_duplicate ? "review-queue" : ""}
       ${current ? "selected" : ""} ${incident.status === "Resolved" ? "resolved" : ""}" data-action="select" data-kind="incident"
       data-id="${incident.id}" aria-pressed="${current}">
-      <span class="queue-top"><span class="id">${incident.alias ? "INCIDENT " + incident.alias : incident.id}</span>${badge(details.level)}</span>
+      <span class="queue-top"><span class="id">${incident.alias ? "INCIDENT " + incident.alias : incident.id}</span>${incident.review_duplicate ? '<span class="risk-tag copy-tag">Possible copy</span>' : badge(details.level)}</span>
       <strong>${escaped(incident.title)}</strong>
       <span class="queue-bottom"><span>${escaped(stage)}</span>${incident.deadline && incident.status !== "Resolved" ? countdown(incident.deadline) : ""}</span>
       ${warning ? `<span class="queue-note">${warning}</span>` : ""}
@@ -238,9 +239,11 @@ function planningView() {
     forcedTeam = options.find((option) => option.eligible)?.team || null;
   }
   const forced = state.plans.forced[focusId]?.[forcedTeam];
+  const focusIncident = incidentById(focusId);
+  const place = focusIncident?.alias === "A" ? "the school" : focusIncident?.alias === "B" ? "the rooftop" : focusIncident?.title;
   return {
     keys, options, forced, chosen: forced || state.plans.nearest, ideal: state.plans.coordinated,
-    title: forced ? `${forcedTeam} to ${incidentById(focusId)?.alias ? "incident " + incidentById(focusId).alias : "selected incident"}`
+    title: forced ? `If ${forcedTeam} goes to ${place || "this incident"}`
       : "Closest team first",
   };
 }
@@ -284,7 +287,7 @@ function renderDispatch(view) {
     kind: "has-waiting",
     label: same ? "Waiting for a team" : "Waiting under your choice",
     title: waiting.map((item) => item.title).join(", "),
-    detail: difference > 0 ? `The recommended plan reaches ${difference} more ${difference === 1 ? "incident" : "incidents"}.`
+    detail: difference > 0 ? (view.ideal.uncovered === 0 && view.ideal.late === 0 ? "The recommended plan gets a team to every active incident." : `The recommended plan reaches ${difference} more ${difference === 1 ? "incident" : "incidents"}.`)
       : waiting.length === 1 && waiting[0].deadline ? `Next simulated check-in · ${countdown(waiting[0].deadline)}`
       : `${waiting.length} ${waiting.length === 1 ? "incident has" : "incidents have"} no team in this plan.`,
   } : delayed.length ? {
@@ -571,8 +574,20 @@ function syncStage() {
   const bridgeStatus = state.bridge.status;
   const duplicate = state.duplicates[0];
   const pending = Boolean(state.scouting["Bridge-X"]);
+  const completed = new Set([
+    ...(!duplicate ? ["reports"] : []),
+    ...(bridgeStatus !== "UNKNOWN" ? ["access"] : []),
+    ...(state.audit.some(item => ["Plan approved","Override approved"].includes(item.action)) ? ["assign"] : []),
+  ]);
+  for (const button of document.querySelectorAll(".workflow-nav button")) {
+    const done = completed.has(button.dataset.stage);
+    const circle = button.firstElementChild;
+    circle.textContent = done ? "✓" : String(workflow.indexOf(button.dataset.stage)+1);
+    circle.setAttribute("aria-hidden","true");
+    button.classList.toggle("step-done",done);
+  }
   const context = {
-    reports: ["Review incoming reports",duplicate ? "Two reports may describe the same incident. Check the evidence and decide whether to combine them." : "The reports are ready for dispatch planning.",forwardButton("access","Continue to the bridge")],
+    reports: ["Review incoming reports",duplicate ? "Two reports may describe the same incident. Check the evidence and decide whether to combine them." : "The reports are ready for dispatch planning.",duplicate ? "" : forwardButton("access","Continue to the bridge")],
     access: ["Can the truck cross?",bridgeStatus === "UNKNOWN" ? "The crossing is unconfirmed. A field photo can tell you whether the truck can reach the school." : bridgeStatus === "PASSABLE" ? "The bridge is passable. The truck can reach the school, freeing the boat for the rooftop." : "The bridge is blocked. The truck cannot reach the school by this route.",bridgeStatus === "UNKNOWN" ? `<button type="button" class="button primary stage-next" data-action="scout" data-target="Bridge-X" ${pending ? "disabled" : ""}>${pending ? "Waiting for the scout…" : "Request bridge photo"}</button>` : forwardButton("assign","Compare dispatch plans")],
     assign: ["Assign the rescue teams","Check who will receive help and who will wait, then review the plan before confirming dispatch.",""],
     track: ["Track the response","Select an incident to update its status. Review past actions in the decision history.",""],
@@ -623,7 +638,10 @@ function selectEvidence(kind, id, fromMap = false) {
   drawPlanning();
   renderEvidence();
   if (kind === "incident") drillMap.focus(incidentById(id));
-  if (fromMap) revealEvidence();
+  if (fromMap) {
+    if ($("district-dialog").open) $("district-dialog").close();
+    revealEvidence();
+  }
 }
 
 function revealEvidence() {
@@ -683,6 +701,7 @@ $("new-report").addEventListener("click", () => {
 $("reset-button").addEventListener("click", () => { if (state && !requestActive) resetDialog(); });
 $("pick-location").addEventListener("click", () => {
   $("intake-dialog").close();
+  if ($("district-dialog").open) $("district-dialog").close();
   pickReturnStage = stage;
   showStage("access",{focus:false});
   drillMap.setPicking(true);
@@ -694,6 +713,36 @@ $("cancel-map-pick").addEventListener("click", () => {
   $("intake-dialog").showModal();
 });
 $("map-fit").addEventListener("click", () => drillMap.fit());
+const modelStage = $("district-model");
+const expandedDistrict = $("district-dialog");
+const districtPanel = $("map-panel");
+const inlineDistrict = document.createComment("District viewer position");
+districtPanel.before(inlineDistrict);
+$("expand-district").addEventListener("click", () => {
+  if (expandedDistrict.open) {
+    expandedDistrict.close();
+  } else {
+    expandedDistrict.append(districtPanel);
+    $("expand-district").textContent = "Close expanded view";
+    expandedDistrict.showModal();
+  }
+});
+expandedDistrict.addEventListener("close", () => {
+  inlineDistrict.after(districtPanel);
+  $("expand-district").textContent = "Expand view";
+  if (!districtPanel.hidden && !document.activeElement.closest("#evidence-panel")) $("expand-district").focus({preventScroll:true});
+});
+$("zoom-in").addEventListener("click", () => drillMap.zoom(1));
+$("zoom-out").addEventListener("click", () => drillMap.zoom(-1));
+const landmarkButtons = [...document.querySelectorAll("[data-landmark]")];
+landmarkButtons.forEach(button => button.addEventListener("click", () => drillMap.inspect(button.dataset.landmark)));
+modelStage.addEventListener("district-camera", event => {
+  const {zoom,landmark} = event.detail;
+  $("zoom-percent").value = Math.round(zoom * 100) + "%";
+  $("zoom-in").disabled = zoom >= 4.599;
+  $("zoom-out").disabled = zoom <= .861;
+  landmarkButtons.forEach(button => button.setAttribute("aria-pressed",String(button.dataset.landmark === landmark)));
+});
 $("rotate-left").addEventListener("click", () => drillMap.rotate(-1));
 $("rotate-right").addEventListener("click", () => drillMap.rotate(1));
 

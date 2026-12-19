@@ -194,7 +194,7 @@ window.createDrillMap = function createDrillMap(select, pick) {
     flatStage.hidden = !showFlat;
     modelTab.setAttribute("aria-pressed", String(!showFlat));
     flatTab.setAttribute("aria-pressed", String(showFlat));
-    get("rotate-left").hidden = get("rotate-right").hidden = showFlat;
+    for (const id of ["rotate-left","rotate-right","model-zoom","landmark-controls"]) get(id).hidden = showFlat;
     get("osm").hidden = !showFlat;
     if (showFlat) {
       if (!flat) flat = createFlatDrillMap(select,pick);
@@ -208,7 +208,7 @@ window.createDrillMap = function createDrillMap(select, pick) {
       if (latest && model) model.render(latest,latestSelection,latestPlan);
       model?.setPicking(picking);
       model?.refresh();
-      get("view-hint").textContent = "Drag to rotate · Select a label to read the evidence";
+      get("view-hint").textContent = "Drag to orbit · Scroll or pinch to zoom · Select a label for evidence";
     }
     get("map-pick-notice").hidden = !picking;
   }
@@ -237,6 +237,7 @@ window.createDrillMap = function createDrillMap(select, pick) {
     get("model-loading").hidden = true;
     model.setHotspots(hot);
     updateView();
+    stage.classList.add("is-ready");
   }).catch(modelUnavailable);
 
   return {
@@ -262,5 +263,7 @@ window.createDrillMap = function createDrillMap(select, pick) {
     fit() { if (currentView === "flat") flat?.fit(); else model?.fit(); },
     focus(incident) { if (currentView === "flat") flat?.focus(incident); },
     rotate(direction) { if (currentView === "model") model?.rotate(direction); },
+    zoom(direction) { if (currentView === "model") model?.zoomBy(direction); },
+    inspect(key) { if (currentView === "model") model?.focusLandmark(key); },
   };
 };

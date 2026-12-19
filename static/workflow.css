@@ -84,3 +84,30 @@
  #workflow-workspace[data-stage=track] .queue-panel,
  #workflow-workspace[data-stage=track] .evidence-panel { grid-column:1; grid-row:auto; }
 }
+
+.landmark-controls {
+  display:flex; align-items:center; flex-wrap:wrap; gap:5px;
+  padding:8px 12px; background:#f7f3e9; border-bottom:1px solid #ddd4bf;
+}
+.landmark-controls button, .model-zoom button {
+  min-height:33px; padding:5px 9px; border-radius:7px;
+  border:1px solid #d1d6c8; background:#fffdf4; color:#36513d; font:650 12px system-ui,sans-serif;
+}
+.landmark-controls button[aria-pressed="true"] { background:#365844; color:white; border-color:#365844; }
+.landmark-controls button:hover:not([aria-pressed="true"]) { background:#e8ecdf; }
+.district-canvas { touch-action:none; }
+.district-canvas:focus-visible { outline:2px solid #4d654f; outline-offset:-4px; }
+.model-zoom { display:flex; align-items:center; gap:2px; background:#fffaf0f2; border:1px solid #cfc4a8; border-radius:9px; padding:2px; }
+.model-zoom output { min-width:47px; text-align:center; font:650 12px/1 system-ui,sans-serif; }
+.model-zoom button { min-width:32px; min-height:28px; font-size:16px!important; }
+.district-dialog { width:min(1240px,calc(100% - 32px)); max-width:none; max-height:calc(100dvh - 28px); padding:0; border:1px solid #bcb7a5; border-radius:17px; background:#fffdf5; color:#28382e; }
+.district-dialog::backdrop { background:#17271dbe; }
+.district-dialog .map-panel { border:0; border-radius:0; }
+.district-dialog .map-wrap { height:clamp(260px,66dvh,730px); min-height:240px; }
+#workflow-workspace[data-stage="access"] .map-panel { grid-column:1; }
+@media(max-width:740px) { .district-dialog { width:calc(100% - 12px); } .district-dialog .map-wrap { height:59dvh; } }
+.workflow-nav .step-done span { background:#d9e8dc; color:#29513b; }
+.workflow-nav .step-done[aria-current=step] span { background:#355b48; color:white; }
+.copy-tag { background:#f7edda; border-color:#e1d0a7; color:#63492e; }
+#workflow-workspace[data-stage="reports"] .report-evidence > .evidence-tools { order:1; }
+.district-dialog .map-wrap { flex:none; }

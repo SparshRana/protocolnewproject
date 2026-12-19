@@ -52,7 +52,9 @@ export async function createDistrictScene(stage, select, onPick) {
   renderer.toneMappingExposure = 1.05;
   const canvas = renderer.domElement;
   canvas.className = "district-canvas";
-  canvas.setAttribute("aria-hidden","true");
+  canvas.tabIndex = 0;
+  canvas.setAttribute("aria-label","3D district. Arrow keys rotate, plus and minus zoom, Home resets.");
+
   stage.prepend(canvas);
 
   const labels = document.createElement("div");
@@ -89,7 +91,9 @@ export async function createDistrictScene(stage, select, onPick) {
   let height = 0;
   let queued = false;
   let picking = false;
-  let drag = null;
+  const pointers = new Map();
+  let zoom = 1;
+  let landmark = "district";
   let points = [];
   let state = null;
 
@@ -113,12 +117,13 @@ export async function createDistrictScene(stage, select, onPick) {
     const horizontal = span * aspect;
     camera.left = -horizontal / 2; camera.right = horizontal / 2;
     camera.top = span / 2; camera.bottom = -span / 2;
+    camera.zoom = zoom;
     camera.updateProjectionMatrix();
     const distance = 32;
     camera.position.set(
-      distance * Math.cos(pitch) * Math.sin(yaw),
-      distance * Math.sin(pitch),
-      distance * Math.cos(pitch) * Math.cos(yaw),
+      target.x + distance * Math.cos(pitch) * Math.sin(yaw),
+      target.y + distance * Math.sin(pitch),
+      target.z + distance * Math.cos(pitch) * Math.cos(yaw),
     );
     camera.lookAt(target);
     camera.updateMatrixWorld();
@@ -128,8 +133,9 @@ export async function createDistrictScene(stage, select, onPick) {
       const clip = position.clone().project(camera);
       const x = (clip.x + 1) * w / 2 + offset[0];
       const y = (1 - clip.y) * h / 2 + offset[1];
-      node.style.left = Math.min(w - 50,Math.max(50,x)) + "px";
-      node.style.top = Math.min(h - 12,Math.max(40,y)) + "px";
+      node.hidden = x < 0 || x > w || y < 0 || y > h || Math.abs(clip.z) > 1;
+      node.style.left = Math.min(w - 48,Math.max(48,x)) + "px";
+      node.style.top = Math.min(h - 12,Math.max(34,y)) + "px";
     }
   }
 
@@ -253,23 +259,96 @@ export async function createDistrictScene(stage, select, onPick) {
     stage.classList.toggle("is-picking",enabled);
   }
 
+  function updateCameraControls() {
+    stage.dispatchEvent(new CustomEvent("district-camera", {detail:{zoom,landmark}}));
+    schedule();
+  }
+
+  function setZoom(value) {
+    zoom = THREE.MathUtils.clamp(value,0.86,4.6);
+    updateCameraControls();
+  }
+
+  function rotate(direction) {
+    yaw += direction * Math.PI / 6;
+    schedule();
+  }
+
+  function focusLandmark(key) {
+    const record = key === "bridge" ? state?.bridge
+      : state?.incidents.find((incident) => incident.alias === (key === "school" ? "A" : "B"));
+    if (key === "district" || !record || record.lat === null) {
+      landmark = "district";
+      target.set(0,0,0);
+      yaw = INITIAL_YAW;
+      pitch = INITIAL_PITCH;
+      setZoom(1);
+      return;
+    }
+    landmark = key;
+    target.copy(choosePosition(record,0.70));
+    yaw = key === "bridge" ? 0.87 : 0.34;
+    pitch = key === "bridge" ? 0.52 : 0.61;
+    setZoom(key === "bridge" ? 2.95 : 3.3);
+  }
+
+  stage.addEventListener("wheel",(event) => {
+    if (picking) return;
+    event.preventDefault();
+    const units = event.deltaMode === 1 ? 15 : event.deltaMode === 2 ? 180 : 1;
+    setZoom(zoom * Math.exp(THREE.MathUtils.clamp(-event.deltaY * units * .002,-.65,.65)));
+  },{passive:false});
+
+  canvas.addEventListener("keydown", (event) => {
+    if (picking) return;
+    switch (event.key) {
+      case "+": case "=": setZoom(zoom * 1.25); break;
+      case "-": setZoom(zoom / 1.25); break;
+      case "ArrowLeft": rotate(-1); break;
+      case "ArrowRight": rotate(1); break;
+      case "ArrowUp": pitch = Math.min(1.26,pitch + .12); schedule(); break;
+      case "ArrowDown": pitch = Math.max(.34,pitch - .12); schedule(); break;
+      case "Home": focusLandmark("district"); break;
+      default: return;
+    }
+    event.preventDefault();
+  });
   canvas.addEventListener("pointerdown", (event) => {
     if (picking || event.button !== 0) return;
-    drag = {id: event.pointerId,x: event.clientX,y: event.clientY};
+    pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
     canvas.setPointerCapture(event.pointerId);
     stage.classList.add("is-dragging");
   });
   canvas.addEventListener("pointermove", (event) => {
-    if (!drag || event.pointerId !== drag.id) return;
-    yaw -= (event.clientX - drag.x) * 0.007;
-    pitch = Math.min(1.26,Math.max(0.41,pitch + (event.clientY - drag.y) * 0.005));
-    drag = {id: event.pointerId,x: event.clientX,y: event.clientY};
+    const previous = pointers.get(event.pointerId);
+    if (!previous) return;
+    const current = {x:event.clientX,y:event.clientY};
+    const other = [...pointers.entries()].find(([id]) => id !== event.pointerId)?.[1];
+    if (other) {
+      const before = Math.hypot(previous.x-other.x,previous.y-other.y);
+      const after = Math.hypot(current.x-other.x,current.y-other.y);
+      if (before > 6 && after > 6) setZoom(zoom * after/before);
+    } else if (event.shiftKey) {
+      const distance = (camera.top-camera.bottom) / (Math.max(height,1) * zoom);
+      target.x -= (current.x-previous.x) * Math.cos(yaw) * distance;
+      target.z += (current.x-previous.x) * Math.sin(yaw) * distance;
+      target.x -= (current.y-previous.y) * Math.sin(yaw) * distance;
+      target.z -= (current.y-previous.y) * Math.cos(yaw) * distance;
+      target.x = THREE.MathUtils.clamp(target.x,-DISTRICT.halfWidth,DISTRICT.halfWidth);
+      target.z = THREE.MathUtils.clamp(target.z,-DISTRICT.halfDepth,DISTRICT.halfDepth);
+      landmark = "";
+      updateCameraControls();
+    } else {
+      yaw -= (current.x-previous.x) * 0.007;
+      pitch = THREE.MathUtils.clamp(pitch + (current.y-previous.y) * .005,.34,1.26);
+    }
+    pointers.set(event.pointerId,current);
     schedule();
   });
   for (const eventName of ["pointerup","pointercancel","lostpointercapture"]) {
-    canvas.addEventListener(eventName,() => {
-      drag = null;
-      stage.classList.remove("is-dragging");
+    canvas.addEventListener(eventName,event => {
+      pointers.delete(event.pointerId);
+      stage.classList.toggle("is-dragging",pointers.size > 0);
     });
   }
   canvas.addEventListener("click", (event) => {
@@ -301,14 +380,10 @@ export async function createDistrictScene(stage, select, onPick) {
       schedule();
     },
     setPicking,
-    rotate(direction) {
-      yaw += direction * Math.PI / 6;
-      schedule();
-    },
-    fit() {
-      yaw = INITIAL_YAW; pitch = INITIAL_PITCH;
-      schedule();
-    },
+    rotate,
+    zoomBy(direction) { setZoom(zoom * (direction > 0 ? 1.25 : .8)); },
+    focusLandmark,
+    fit() { focusLandmark("district"); },
     refresh: schedule,
   };
 }

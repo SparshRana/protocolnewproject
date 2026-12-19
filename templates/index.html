@@ -54,7 +54,14 @@
               <button class="button mini" type="button" id="view-model" aria-pressed="true">3D model</button>
               <button class="button mini" type="button" id="view-flat" aria-pressed="false">Flat map</button>
             </div>
+            <button class="button mini" type="button" id="expand-district">Expand view</button>
           </div>
+        </div>
+        <div class="landmark-controls" id="landmark-controls" role="group" aria-label="3D landmark views">
+          <button type="button" data-landmark="district" aria-pressed="true">Whole district</button>
+          <button type="button" data-landmark="bridge" aria-pressed="false">Bridge close-up</button>
+          <button type="button" data-landmark="school" aria-pressed="false">School close-up</button>
+          <button type="button" data-landmark="rooftop" aria-pressed="false">Rooftop close-up</button>
         </div>
         <div class="map-wrap">
           <div id="district-model" role="group" aria-label="Interactive 3D model of the fictional flood district">
@@ -62,6 +69,11 @@
           </div>
           <div id="map" aria-label="Interactive exercise map" hidden></div>
           <div class="view-tools" aria-label="View controls">
+            <div id="model-zoom" class="model-zoom" role="group" aria-label="3D zoom controls">
+              <button class="button mini" id="zoom-out" type="button" aria-label="Zoom out of 3D model">−</button>
+              <output id="zoom-percent" aria-label="Model zoom">100%</output>
+              <button class="button mini" id="zoom-in" type="button" aria-label="Zoom in on 3D model">+</button>
+            </div>
             <button class="button mini" type="button" id="rotate-left" aria-label="Rotate model left" title="Rotate left">↶</button>
             <button class="button mini" type="button" id="rotate-right" aria-label="Rotate model right" title="Rotate right">↷</button>
             <button class="button mini" type="button" id="map-fit">Reset view</button>
@@ -73,7 +85,7 @@
             <button class="button mini" id="cancel-map-pick" type="button">Cancel</button>
           </div>
         </div>
-        <p class="map-hint" id="view-hint">Drag to rotate · Select a label to read the evidence</p>
+        <p class="map-hint" id="view-hint">Drag to orbit · Scroll or pinch to zoom · Select a label for evidence</p>
         <div class="map-legend" aria-label="Map legend">
           <span><i class="legend-dot risk"></i> Critical</span><span><i class="legend-dot unit"></i> Rescue team</span>
           <span><i class="legend-dot crossing"></i> Crossing</span><span><i class="legend-route"></i> Planned route</span>
@@ -114,6 +126,7 @@
     <footer class="footer"><span>CV-P03-018</span><span>Exercise only · All dispatches require coordinator approval</span></footer>
   </main>
 
+  <dialog class="district-dialog" id="district-dialog" aria-label="Expanded district view"></dialog>
   <dialog class="dialog" id="intake-dialog" aria-labelledby="intake-heading">
     <form id="intake-form">
       <div class="dialog-head"><h2 id="intake-heading">New incident report</h2><button class="icon-button" type="button" data-close="intake-dialog" aria-label="Close">×</button></div>
